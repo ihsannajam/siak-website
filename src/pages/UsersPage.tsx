@@ -9,8 +9,8 @@ import { useAuth } from '../auth/AuthContext'
 import { Button } from '@heroui/react'
 import { Plus } from '@gravity-ui/icons'
 import {
-  CheckInput, DataTable, EditDeleteActions, FormGrid, FormStack, PageHeader, Panel, SearchBox,
-  SectionTitle, StatusChip, TablePager, TextInput, Toolbar,
+  CheckInput, DataTable, EditDeleteActions, FormGrid, FormStack, PageHeader,
+  SectionTitle, StatusChip, TextInput,
 } from '../components/ui'
 
 type Row = Record<string, any>
@@ -19,6 +19,7 @@ export function UsersPage() {
   const qc = useQueryClient()
   const { hasPermission } = useAuth()
   const [page, setPage] = useState(1)
+  const [limit, setLimit] = useState(10)
   const [search, setSearch] = useState('')
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<Row | null>(null)
@@ -38,9 +39,9 @@ export function UsersPage() {
   })
 
   const listQuery = useQuery({
-    queryKey: ['users', page, search],
+    queryKey: ['users', page, limit, search],
     queryFn: async () => {
-      const { data } = await api.get<ApiResponse<Row[]>>('/users', { params: { page, limit: 10, search } })
+      const { data } = await api.get<ApiResponse<Row[]>>('/users', { params: { page, limit, search } })
       return data
     },
   })
@@ -121,37 +122,76 @@ export function UsersPage() {
     <div>
       <PageHeader
         title="Manajemen User"
-        actions={canCreate && <Button onPress={openCreate}><Plus />Tambah User</Button>}
+        description="Kelola akun pengguna aplikasi, penugasan role, dan status keaktifan."
+        actions={
+          canCreate && (
+            <Button variant="primary" className="min-h-10 rounded-xl" onPress={openCreate}>
+              <Plus />
+              Tambah User
+            </Button>
+          )
+        }
       />
 
-      <Panel>
-        <Toolbar>
-          <SearchBox placeholder="Cari username / nama / email…" value={search} onChange={(v) => { setSearch(v); setPage(1) }} />
-        </Toolbar>
-        <DataTable
-          label="Daftar user"
-          columns={[{ label: 'Username' }, { label: 'Nama' }, { label: 'Email' }, { label: 'Role' }, { label: 'Aktif' }, { label: 'Aksi', align: 'right' }]}
-          rows={items}
-          isLoading={listQuery.isLoading}
-          emptyText="Belum ada user"
-          renderRow={(u) => [
-            u.username,
-            u.fullName,
-            u.email,
-            <div className="flex flex-wrap gap-1">
-              {(u.userRoles ?? []).map((ur: Row) => (
-                <StatusChip key={ur.role.id} color="info">{ur.role.displayName ?? ur.role.name}</StatusChip>
-              ))}
-            </div>,
-            <StatusChip color={u.isActive ? 'success' : 'danger'}>{u.isActive ? 'Aktif' : 'Nonaktif'}</StatusChip>,
-            <EditDeleteActions
-              onEdit={canUpdate ? () => openEdit(u) : undefined}
-              onDelete={canDelete ? () => setDeleteId(u.id) : undefined}
-            />,
-          ]}
-        />
-        <TablePager meta={meta} page={page} onChange={setPage} />
-      </Panel>
+      <DataTable<Row>
+        label="Daftar user"
+        entityLabel="user"
+        columns={[
+          { label: 'Username' },
+          { label: 'Nama' },
+          { label: 'Email' },
+          { label: 'Role' },
+          { label: 'Aktif' },
+          { label: 'Aksi', align: 'end' },
+        ]}
+        rows={items}
+        isLoading={listQuery.isLoading}
+        isFetching={listQuery.isFetching}
+        isError={listQuery.isError}
+        errorTitle="Gagal memuat data user"
+        errorMessage={listQuery.error ? getErrorMessage(listQuery.error) : undefined}
+        onRetry={() => void listQuery.refetch()}
+        searchValue={search}
+        onSearchChange={(v) => { setSearch(v); setPage(1) }}
+        searchPlaceholder="Cari username, nama, atau email..."
+        hasActiveFilters={Boolean(search)}
+        onResetFilters={() => { setSearch(''); setPage(1) }}
+        onRefresh={() => void listQuery.refetch()}
+        meta={meta}
+        page={page}
+        limit={limit}
+        onPageChange={setPage}
+        onLimitChange={(nextLimit) => {
+          setLimit(nextLimit)
+          setPage(1)
+        }}
+        emptyTitle="Belum ada data user"
+        emptyDescription={
+          canCreate
+            ? 'Tambahkan akun pengguna baru dan tetapkan rolenya.'
+            : 'Daftar pengguna akan muncul di sini setelah tersedia.'
+        }
+        emptyAction={
+          canCreate
+            ? { label: 'Tambah User', onPress: openCreate }
+            : undefined
+        }
+        renderRow={(u) => [
+          <span className="font-semibold text-[#3E2B14]">{u.username}</span>,
+          u.fullName,
+          u.email,
+          <div className="flex flex-wrap gap-1">
+            {(u.userRoles ?? []).map((ur: Row) => (
+              <StatusChip key={ur.role.id} color="info">{ur.role.displayName ?? ur.role.name}</StatusChip>
+            ))}
+          </div>,
+          <StatusChip color={u.isActive ? 'success' : 'danger'}>{u.isActive ? 'Aktif' : 'Nonaktif'}</StatusChip>,
+          <EditDeleteActions
+            onEdit={canUpdate ? () => openEdit(u) : undefined}
+            onDelete={canDelete ? () => setDeleteId(u.id) : undefined}
+          />,
+        ]}
+      />
 
       <Modal
         open={modalOpen}
@@ -159,9 +199,9 @@ export function UsersPage() {
         onClose={() => setModalOpen(false)}
         footer={
           <>
-            <Button variant="tertiary" onPress={() => setModalOpen(false)}>Batal</Button>
-            <Button onPress={submit} isPending={saveMutation.isPending}>
-              {saveMutation.isPending ? 'Menyimpan…' : 'Simpan'}
+            <Button variant="outline" className="rounded-xl" onPress={() => setModalOpen(false)}>Batal</Button>
+            <Button variant="primary" className="rounded-xl" onPress={submit} isPending={saveMutation.isPending}>
+              {saveMutation.isPending ? 'Menyimpan...' : 'Simpan'}
             </Button>
           </>
         }
@@ -178,7 +218,7 @@ export function UsersPage() {
               {...bind('password')}
             />
           </FormGrid>
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-canvas)] p-3.5">
             <SectionTitle>Role <span className="text-danger">*</span></SectionTitle>
             <div className="flex flex-wrap gap-4">
               {(rolesQuery.data ?? []).map((r) => (

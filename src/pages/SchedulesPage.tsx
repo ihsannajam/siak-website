@@ -9,7 +9,7 @@ import { useAuth } from '../auth/AuthContext'
 import { Alert, Button, Separator } from '@heroui/react'
 import { Megaphone, Plus, TrashBin } from '@gravity-ui/icons'
 import {
-  DataTable, FormGrid, FormStack, IconAction, Loader, PageHeader, Panel, RowActions, SectionTitle,
+  DataTable, FormGrid, FormStack, IconAction, Loader, PageHeader, RowActions, SectionTitle,
   SelectInput, StatusChip, TextInput,
 } from '../components/ui'
 
@@ -20,6 +20,8 @@ const DAYS = ['', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'
 export function SchedulesPage() {
   const qc = useQueryClient()
   const { hasPermission } = useAuth()
+  const [page, setPage] = useState(1)
+  const [limit, setLimit] = useState(10)
   const [createOpen, setCreateOpen] = useState(false)
   const [detailId, setDetailId] = useState<string | null>(null)
   const [form, setForm] = useState<Row>({})
@@ -28,10 +30,10 @@ export function SchedulesPage() {
   const canUpdate = hasPermission('schedules.update')
 
   const listQuery = useQuery({
-    queryKey: ['schedules'],
+    queryKey: ['schedules', page, limit],
     queryFn: async () => {
-      const { data } = await api.get<ApiResponse<Row[]>>('/schedules', { params: { limit: 50 } })
-      return data.data
+      const { data } = await api.get<ApiResponse<Row[]>>('/schedules', { params: { page, limit } })
+      return data
     },
   })
 
@@ -54,35 +56,83 @@ export function SchedulesPage() {
     onError: (e) => toast.danger(getErrorMessage(e)),
   })
 
-  const items = listQuery.data ?? []
+  const items = listQuery.data?.data ?? []
+  const meta = listQuery.data?.meta
 
   return (
     <div>
       <PageHeader
         title="Jadwal Pelajaran"
-        actions={canCreate && <Button onPress={() => setCreateOpen(true)}><Plus />Buat Jadwal</Button>}
+        description="Susun jadwal pelajaran, periksa bentrok guru/kelas/ruangan, dan publikasikan ke semester aktif."
+        actions={
+          canCreate && (
+            <Button variant="primary" className="min-h-10 rounded-xl" onPress={() => setCreateOpen(true)}>
+              <Plus />
+              Buat Jadwal
+            </Button>
+          )
+        }
       />
 
-      <Panel>
-        <DataTable
-          label="Daftar jadwal"
-          columns={[{ label: 'Nama Jadwal' }, { label: 'Status' }, { label: 'Dipublikasi' }, { label: 'Aksi', align: 'right' }]}
-          rows={items}
-          isLoading={listQuery.isLoading}
-          emptyText="Belum ada jadwal"
-          renderRow={(s) => [
-            s.name,
-            <StatusChip color={s.status === 'PUBLISHED' ? 'success' : 'default'}>{s.status}</StatusChip>,
-            s.publishedAt ? new Date(s.publishedAt).toLocaleDateString('id-ID') : '-',
-            <RowActions><Button size="sm" variant="tertiary" onPress={() => setDetailId(s.id)}>Kelola Slot</Button></RowActions>,
-          ]}
-        />
-      </Panel>
+      <DataTable<Row>
+        label="Daftar jadwal"
+        entityLabel="jadwal"
+        columns={[
+          { label: 'Nama Jadwal' },
+          { label: 'Status' },
+          { label: 'Dipublikasi' },
+          { label: 'Aksi', align: 'end' },
+        ]}
+        rows={items}
+        isLoading={listQuery.isLoading}
+        isFetching={listQuery.isFetching}
+        isError={listQuery.isError}
+        errorTitle="Gagal memuat jadwal pelajaran"
+        errorMessage={listQuery.error ? getErrorMessage(listQuery.error) : undefined}
+        onRetry={() => void listQuery.refetch()}
+        clientSearch={(s, q) =>
+          [s.name, s.status].some((v) => String(v ?? '').toLowerCase().includes(q))
+        }
+        searchPlaceholder="Cari nama jadwal atau status..."
+        onRefresh={() => void listQuery.refetch()}
+        meta={meta}
+        page={page}
+        limit={limit}
+        onPageChange={setPage}
+        onLimitChange={(nextLimit) => {
+          setLimit(nextLimit)
+          setPage(1)
+        }}
+        emptyTitle="Belum ada jadwal pelajaran"
+        emptyDescription={
+          canCreate
+            ? 'Buat jadwal pelajaran baru lalu tambahkan slot kelas dan periksa bentrok.'
+            : 'Jadwal pelajaran akan tampil di sini setelah dibuat.'
+        }
+        emptyAction={
+          canCreate
+            ? { label: 'Buat Jadwal', onPress: () => setCreateOpen(true) }
+            : undefined
+        }
+        renderRow={(s) => [
+          <span className="font-semibold text-[#3E2B14]">{s.name}</span>,
+          <StatusChip color={s.status === 'PUBLISHED' ? 'success' : 'warning'}>{s.status}</StatusChip>,
+          s.publishedAt ? new Date(s.publishedAt).toLocaleDateString('id-ID') : '-',
+          <RowActions>
+            <Button size="sm" variant="secondary" className="rounded-xl" onPress={() => setDetailId(s.id)}>
+              Kelola Slot
+            </Button>
+          </RowActions>,
+        ]}
+      />
 
       <Modal open={createOpen} title="Buat Jadwal" onClose={() => setCreateOpen(false)}
         footer={<>
-          <Button variant="tertiary" onPress={() => setCreateOpen(false)}>Batal</Button>
-          <Button isPending={createMutation.isPending}
+          <Button variant="outline" className="rounded-xl" onPress={() => setCreateOpen(false)}>Batal</Button>
+          <Button
+            variant="primary"
+            className="rounded-xl"
+            isPending={createMutation.isPending}
             onPress={() => {
               if (!form.name || !form.academicYearId || !form.semesterId) return toast.danger('Lengkapi semua field')
               createMutation.mutate(form)
@@ -93,7 +143,7 @@ export function SchedulesPage() {
           <SelectInput label="Tahun Ajaran" required value={form.academicYearId} onChange={(v) => setForm({ ...form, academicYearId: v })}
             options={(ayQ.data ?? []).map((a) => ({ value: a.id, label: a.name }))} />
           <SelectInput label="Semester" required value={form.semesterId} onChange={(v) => setForm({ ...form, semesterId: v })}
-            options={(semQ.data ?? []).map((s) => ({ value: s.id, label: `${s.type} — ${s.academicYear?.name ?? ''}` }))} />
+            options={(semQ.data ?? []).map((s) => ({ value: s.id, label: `${s.type} - ${s.academicYear?.name ?? ''}` }))} />
         </FormStack>
       </Modal>
 
@@ -177,14 +227,14 @@ function ScheduleDetail({ id, canUpdate, onClose }: { id: string; canUpdate: boo
   const toOptions = (rows: Row[] | undefined, key = 'name') => (rows ?? []).map((r) => ({ value: r.id, label: r[key] }))
 
   return (
-    <Modal open title={`Kelola Slot${sch ? ` — ${sch.name}` : ''}`} onClose={onClose}
-      footer={<Button variant="tertiary" onPress={onClose}>Tutup</Button>}>
+    <Modal open title={`Kelola Slot${sch ? `: ${sch.name}` : ''}`} onClose={onClose}
+      footer={<Button variant="outline" className="rounded-xl" onPress={onClose}>Tutup</Button>}>
       {!sch ? <Loader /> : (
         <FormStack>
           <div className="flex items-center justify-between">
             <StatusChip color={sch.status === 'PUBLISHED' ? 'success' : 'default'}>{sch.status}</StatusChip>
             {canUpdate && sch.status !== 'PUBLISHED' && (
-              <Button size="sm" onPress={() => publish.mutate()} isPending={publish.isPending}><Megaphone />Publikasikan</Button>
+              <Button size="sm" variant="primary" className="rounded-xl" onPress={() => publish.mutate()} isPending={publish.isPending}><Megaphone />Publikasikan</Button>
             )}
           </div>
 
@@ -192,10 +242,10 @@ function ScheduleDetail({ id, canUpdate, onClose }: { id: string; canUpdate: boo
             const dayItems = details.filter((d) => d.dayOfWeek === day).sort((a, b) => a.startTime.localeCompare(b.startTime))
             if (dayItems.length === 0) return null
             return (
-              <div key={day}>
+              <div key={day} className="rounded-xl border border-[var(--color-border)] bg-[var(--color-canvas)] p-3">
                 <SectionTitle>{DAYS[day]}</SectionTitle>
                 {dayItems.map((d) => (
-                  <div key={d.id} className="flex items-center gap-2 border-b border-separator py-1.5 text-[13px]">
+                  <div key={d.id} className="flex items-center gap-2 border-b border-[var(--color-border)] py-1.5 text-[13px] last:border-0">
                     <span className="min-w-24 tabular-nums">{d.startTime}–{d.endTime}</span>
                     <span className="flex-1">
                       {d.subject?.name ?? d.activityType ?? 'Kegiatan'}
@@ -220,10 +270,10 @@ function ScheduleDetail({ id, canUpdate, onClose }: { id: string; canUpdate: boo
                   options={[{ value: 'TAHFIDZ_PAGI', label: 'Tahfidz Pagi' }, { value: 'SHALAT', label: 'Shalat Berjamaah' }, { value: 'HALAQAH', label: 'Halaqah' }]} />
                 <TextInput label="Jam Mulai" type="time" {...bindSlot('startTime')} />
                 <TextInput label="Jam Selesai" type="time" {...bindSlot('endTime')} />
-                <SelectInput label="Mata Pelajaran" emptyLabel="—" options={toOptions(subjQ.data)} {...bindSlot('subjectId')} />
-                <SelectInput label="Guru" emptyLabel="—" options={toOptions(teacherQ.data, 'fullName')} {...bindSlot('teacherId')} />
-                <SelectInput label="Kelas" emptyLabel="—" options={toOptions(classQ.data)} {...bindSlot('classId')} />
-                <SelectInput label="Ruangan" emptyLabel="—" options={toOptions(roomQ.data)} {...bindSlot('classroomId')} />
+                <SelectInput label="Mata Pelajaran" emptyLabel="Pilih..." options={toOptions(subjQ.data)} {...bindSlot('subjectId')} />
+                <SelectInput label="Guru" emptyLabel="Pilih..." options={toOptions(teacherQ.data, 'fullName')} {...bindSlot('teacherId')} />
+                <SelectInput label="Kelas" emptyLabel="Pilih..." options={toOptions(classQ.data)} {...bindSlot('classId')} />
+                <SelectInput label="Ruangan" emptyLabel="Pilih..." options={toOptions(roomQ.data)} {...bindSlot('classroomId')} />
               </FormGrid>
 
               {conflicts && conflicts.length > 0 && (
@@ -237,8 +287,8 @@ function ScheduleDetail({ id, canUpdate, onClose }: { id: string; canUpdate: boo
               )}
 
               <div className="flex gap-2">
-                <Button size="sm" variant="tertiary" onPress={() => checkConflict.mutate()} isPending={checkConflict.isPending}>Cek Bentrok</Button>
-                <Button size="sm" onPress={() => addSlot.mutate()} isPending={addSlot.isPending}><Plus />Tambah Slot</Button>
+                <Button size="sm" variant="secondary" className="rounded-xl" onPress={() => checkConflict.mutate()} isPending={checkConflict.isPending}>Cek Bentrok</Button>
+                <Button size="sm" variant="primary" className="rounded-xl" onPress={() => addSlot.mutate()} isPending={addSlot.isPending}><Plus />Tambah Slot</Button>
               </div>
               <p className="text-xs text-muted">
                 Sistem menolak slot jika guru/ruangan/kelas bentrok di waktu yang sama (lihat data terkait: {nameOf(teacherQ.data, slot.teacherId, 'fullName')}).

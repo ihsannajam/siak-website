@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
 import {
   Button, Card, Checkbox, Chip, FieldError, Input, Label, ListBox, Pagination, SearchField,
-  Select, Spinner, Table, TextArea, TextField, Tooltip,
+  Select, Spinner, TextArea, TextField, Tooltip,
 } from '@heroui/react'
 import { PencilToSquare, TrashBin } from '@gravity-ui/icons'
+export { DataTable, type TableColumnDef } from './DataTable'
 
 export type ChipColor = 'default' | 'accent' | 'info' | 'success' | 'warning' | 'danger'
 export interface Option {
@@ -15,8 +16,8 @@ export function PageHeader({ title, description, actions }: { title: ReactNode; 
   return (
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">{title}</h1>
-        {description && <p className="mt-1 text-sm text-muted">{description}</p>}
+        <h1 className="text-2xl font-bold tracking-tight text-[var(--color-ink-primary)]">{title}</h1>
+        {description && <p className="mt-1 text-sm text-[var(--color-ink-secondary)]">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -25,11 +26,21 @@ export function PageHeader({ title, description, actions }: { title: ReactNode; 
 
 /** Kartu pembungkus tabel atau konten tanpa padding bawaan. */
 export function Panel({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <Card className={`gap-0 overflow-hidden p-0 ${className}`}>{children}</Card>
+  return (
+    <Card
+      className={`gap-0 overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-0 shadow-[0_4px_20px_-4px_rgba(62,43,20,0.06)] ${className}`}
+    >
+      {children}
+    </Card>
+  )
 }
 
 export function Toolbar({ children }: { children: ReactNode }) {
-  return <div className="flex flex-wrap items-end gap-3 border-b border-separator p-4">{children}</div>
+  return (
+    <div className="flex flex-wrap items-end gap-3 border-b border-[var(--color-border)] bg-[var(--color-surface)] p-4">
+      {children}
+    </div>
+  )
 }
 
 export function FormGrid({ children }: { children: ReactNode }) {
@@ -41,7 +52,7 @@ export function FormStack({ children }: { children: ReactNode }) {
 }
 
 export function SectionTitle({ children }: { children: ReactNode }) {
-  return <h4 className="text-sm font-bold text-foreground">{children}</h4>
+  return <h4 className="text-sm font-bold text-[var(--color-ink-primary)]">{children}</h4>
 }
 
 export function Loader({ label = 'Memuat…' }: { label?: string }) {
@@ -56,7 +67,7 @@ export function Loader({ label = 'Memuat…' }: { label?: string }) {
 export function StatusChip({ color = 'default', children }: { color?: ChipColor; children: ReactNode }) {
   return (
     <Chip
-      className={color === 'info' ? 'bg-blue-100 text-blue-800' : undefined}
+      className={`rounded-full ${color === 'info' ? 'border border-[var(--color-border)] bg-[#F5F2EB] text-[var(--color-ink-primary)]' : ''}`.trim()}
       color={color === 'info' ? 'default' : color}
       size="sm"
       variant="soft"
@@ -69,7 +80,7 @@ export function StatusChip({ color = 'default', children }: { color?: ChipColor;
 export function SearchBox({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
   return (
     <SearchField aria-label={placeholder} className="w-full sm:w-72" value={value} onChange={onChange}>
-      <SearchField.Group>
+      <SearchField.Group className="rounded-xl">
         <SearchField.SearchIcon />
         <SearchField.Input placeholder={placeholder} />
         <SearchField.ClearButton />
@@ -91,8 +102,8 @@ interface FieldProps {
 export function TextInput({ label, value, onChange, required, disabled, error, placeholder, type = 'text', autoFocus }: FieldProps & { type?: string; autoFocus?: boolean }) {
   return (
     <TextField className="w-full" type={type} isRequired={required} isDisabled={disabled} isInvalid={!!error} value={String(value ?? '')} onChange={onChange}>
-      <Label>{label}</Label>
-      <Input placeholder={placeholder} autoFocus={autoFocus} />
+      <Label className="text-[var(--color-ink-secondary)]">{label}</Label>
+      <Input className="rounded-xl" placeholder={placeholder} autoFocus={autoFocus} />
       {error && <FieldError>{error}</FieldError>}
     </TextField>
   )
@@ -101,8 +112,8 @@ export function TextInput({ label, value, onChange, required, disabled, error, p
 export function TextAreaInput({ label, value, onChange, required, disabled, error, placeholder, rows = 3 }: FieldProps & { rows?: number }) {
   return (
     <TextField className="w-full" isRequired={required} isDisabled={disabled} isInvalid={!!error} value={String(value ?? '')} onChange={onChange}>
-      <Label>{label}</Label>
-      <TextArea rows={rows} placeholder={placeholder} />
+      <Label className="text-[var(--color-ink-secondary)]">{label}</Label>
+      <TextArea className="rounded-xl" rows={rows} placeholder={placeholder} />
       {error && <FieldError>{error}</FieldError>}
     </TextField>
   )
@@ -112,7 +123,7 @@ const EMPTY_KEY = '__empty__'
 
 /** Select HeroUI dengan nilai string; pilihan kosong dikirim sebagai ''. */
 export function SelectInput({
-  label, ariaLabel, value, onChange, options, required, disabled, error, emptyLabel = '— Pilih —', noEmpty, className = 'w-full',
+  label, ariaLabel, value, onChange, options, required, disabled, error, emptyLabel = 'Pilih...', noEmpty, className = 'w-full',
 }: Omit<FieldProps, 'label' | 'placeholder'> & {
   label?: string
   ariaLabel?: string
@@ -133,8 +144,8 @@ export function SelectInput({
       value={current}
       onChange={(key) => onChange(key == null || key === EMPTY_KEY ? '' : String(key))}
     >
-      {label && <Label>{label}</Label>}
-      <Select.Trigger>
+      {label && <Label className="text-[var(--color-ink-secondary)]">{label}</Label>}
+      <Select.Trigger className="rounded-xl">
         <Select.Value />
         <Select.Indicator />
       </Select.Trigger>
@@ -172,57 +183,6 @@ export function CheckInput({ label, checked, onChange, className }: { label: Rea
   )
 }
 
-export interface TableColumnDef {
-  label: string
-  align?: 'right'
-  /** Disembunyikan di layar kecil agar tabel tidak perlu digeser. */
-  hideOnMobile?: boolean
-}
-
-export function DataTable<T extends Record<string, any>>({
-  label, columns, rows, isLoading, emptyText = 'Belum ada data', renderRow,
-}: {
-  label: string
-  columns: TableColumnDef[]
-  rows: T[]
-  isLoading?: boolean
-  emptyText?: string
-  renderRow: (row: T) => ReactNode[]
-}) {
-  const alignClass = (i: number) =>
-    `max-md:px-2 ${columns[i]?.align === 'right' ? 'text-right' : ''} ${columns[i]?.hideOnMobile ? 'max-md:hidden' : ''}`.trim()
-  return (
-    <Table variant="secondary" className="rounded-none">
-      <Table.ScrollContainer>
-        <Table.Content aria-label={label}>
-          <Table.Header>
-            {columns.map((c, i) => (
-              <Table.Column key={c.label} id={`col-${i}`} isRowHeader={i === 0} className={alignClass(i)}>
-                {c.label}
-              </Table.Column>
-            ))}
-          </Table.Header>
-          <Table.Body
-            renderEmptyState={() =>
-              isLoading ? <Loader /> : <div className="p-10 text-center text-muted">{emptyText}</div>
-            }
-          >
-            {rows.map((row) => (
-              <Table.Row key={row.id} id={row.id}>
-                {renderRow(row).map((cell, i) => (
-                  <Table.Cell key={i} className={alignClass(i)}>
-                    {cell}
-                  </Table.Cell>
-                ))}
-              </Table.Row>
-            ))}
-          </Table.Body>
-        </Table.Content>
-      </Table.ScrollContainer>
-    </Table>
-  )
-}
-
 export function RowActions({ children }: { children: ReactNode }) {
   return <div className="flex items-center justify-end gap-1 whitespace-nowrap">{children}</div>
 }
@@ -230,7 +190,18 @@ export function RowActions({ children }: { children: ReactNode }) {
 export function IconAction({ label, onPress, danger, icon }: { label: string; onPress: () => void; danger?: boolean; icon: ReactNode }) {
   return (
     <Tooltip delay={200}>
-      <Button isIconOnly aria-label={label} size="sm" variant={danger ? 'danger-soft' : 'ghost'} onPress={onPress}>
+      <Button
+        isIconOnly
+        aria-label={label}
+        size="sm"
+        variant={danger ? 'danger-soft' : 'ghost'}
+        className={
+          danger
+            ? 'rounded-lg'
+            : 'rounded-lg text-[var(--color-ink-secondary)] hover:bg-[var(--color-primary-soft)] hover:text-[var(--color-ink-primary)]'
+        }
+        onPress={onPress}
+      >
         {icon}
       </Button>
       <Tooltip.Content>{label}</Tooltip.Content>
@@ -266,7 +237,7 @@ export function TablePager({ meta, page, onChange }: {
 }) {
   if (!meta || meta.totalPages <= 1) return null
   return (
-    <div className="border-t border-separator p-3">
+    <div className="border-t border-[var(--color-border)] bg-[var(--color-canvas)] px-4 py-3">
       <Pagination size="sm">
         <Pagination.Summary>{meta.total} data</Pagination.Summary>
         <Pagination.Content>

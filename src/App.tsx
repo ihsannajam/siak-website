@@ -39,7 +39,7 @@ function ModulePage() {
     return (
       <div>
         <PageHeader title={moduleKey} />
-        <Card>
+        <Card className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-[0_4px_20px_-4px_rgba(62,43,20,0.06)]">
           <Card.Content className="gap-2">
             <p>
               Modul <strong>{moduleKey}</strong> tersedia melalui REST API dan dapat diuji di{' '}
@@ -48,7 +48,7 @@ function ModulePage() {
               </Link>
               .
             </p>
-            <p className="text-muted">
+            <p className="text-[var(--color-ink-secondary)]">
               Tambahkan entri di <code>src/config/modules.ts</code> untuk menampilkan halaman CRUD-nya secara otomatis.
             </p>
           </Card.Content>

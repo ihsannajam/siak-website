@@ -60,7 +60,7 @@ function SchoolInput({ field, value, error, disabled, onChange }: {
 
 function AutoData({ title, source, items }: { title: string; source: string; items: [string, string | number][] }) {
   return (
-    <Card variant="secondary" className="mt-5 gap-3 p-4">
+    <Card variant="secondary" className="mt-5 gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-canvas)] p-4 shadow-none">
       <div>
         <SectionTitle>{title}</SectionTitle>
         <p className="mt-0.5 text-[13px] text-muted">Terisi otomatis dari menu {source}.</p>
@@ -113,9 +113,9 @@ function ImageUploads({ data, canEdit }: { data: SchoolData; canEdit: boolean })
       {SCHOOL_IMAGES.map((image) => {
         const url = data.images[image.key]
         return (
-          <Card key={image.kind} variant="secondary" className="gap-3 p-3">
+          <Card key={image.kind} variant="secondary" className="gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-canvas)] p-3.5 shadow-none">
             <SectionTitle>{image.label}</SectionTitle>
-            <div className="flex h-32 items-center justify-center overflow-hidden rounded-lg bg-surface">
+            <div className="flex h-32 items-center justify-center overflow-hidden rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)]">
               {url
                 ? <img src={url} alt={image.label} className="h-full w-full object-contain" />
                 : <span className="text-[13px] text-muted">Belum ada gambar</span>}
@@ -123,7 +123,8 @@ function ImageUploads({ data, canEdit }: { data: SchoolData; canEdit: boolean })
             {canEdit && (
               <Button
                 size="sm"
-                variant="tertiary"
+                variant="secondary"
+                className="rounded-xl"
                 isDisabled={!data.profile}
                 isPending={uploadImage.isPending && uploadImage.variables?.kind === image.kind}
                 onPress={() => { kindRef.current = image.kind; fileRef.current?.click() }}
@@ -180,7 +181,14 @@ function SchoolForm({ data, canEdit }: { data: SchoolData; canEdit: boolean }) {
     <div>
       <PageHeader
         title="Identitas Sekolah"
-        actions={canEdit && <Button onPress={submit} isPending={save.isPending}>{save.isPending ? 'Menyimpan…' : 'Simpan'}</Button>}
+        description="Kelola profil lembaga, akreditasi, kepala sekolah, serta aset logo dan foto gedung."
+        actions={
+          canEdit && (
+            <Button variant="primary" className="min-h-10 rounded-xl" onPress={submit} isPending={save.isPending}>
+              {save.isPending ? 'Menyimpan...' : 'Simpan'}
+            </Button>
+          )
+        }
       />
       {!canEdit && (
         <div className="mb-4">
@@ -192,9 +200,9 @@ function SchoolForm({ data, canEdit }: { data: SchoolData; canEdit: boolean }) {
           </Alert>
         </div>
       )}
-      <Card>
+      <Card className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-[0_4px_20px_-4px_rgba(62,43,20,0.06)]">
         <Tabs selectedKey={tab} onSelectionChange={(k) => setTab(String(k))}>
-          <Tabs.ListContainer className="overflow-x-auto">
+          <Tabs.ListContainer className="siak-scroll overflow-x-auto">
             <Tabs.List aria-label="Bagian identitas sekolah" className="w-max">
               {sections.map((s) => (
                 <Tabs.Tab key={s.key} id={s.key} className="whitespace-nowrap">

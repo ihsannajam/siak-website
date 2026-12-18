@@ -9,7 +9,7 @@ import { useAuth } from '../auth/AuthContext'
 import { Button, Card } from '@heroui/react'
 import { Plus } from '@gravity-ui/icons'
 import {
-  CheckInput, DataTable, EditDeleteActions, FormGrid, FormStack, PageHeader, Panel, SectionTitle,
+  CheckInput, DataTable, EditDeleteActions, FormGrid, FormStack, PageHeader, SectionTitle,
   TextAreaInput, TextInput,
 } from '../components/ui'
 
@@ -126,28 +126,64 @@ export function RolesPage() {
     <div>
       <PageHeader
         title="Manajemen Role"
-        actions={canCreate && <Button onPress={openCreate}><Plus />Tambah Role</Button>}
+        description="Atur daftar role pengguna serta matriks hak akses per modul sistem."
+        actions={
+          canCreate && (
+            <Button variant="primary" className="min-h-10 rounded-xl" onPress={openCreate}>
+              <Plus />
+              Tambah Role
+            </Button>
+          )
+        }
       />
 
-      <Panel>
-        <DataTable
-          label="Daftar role"
-          columns={[{ label: 'Nama' }, { label: 'Label' }, { label: 'Jumlah Permission' }, { label: 'Jumlah User' }, { label: 'Aksi', align: 'right' }]}
-          rows={roles}
-          isLoading={listQuery.isLoading}
-          emptyText="Belum ada role"
-          renderRow={(r) => [
-            <code className="text-xs">{r.name}</code>,
-            r.displayName,
-            (r.rolePermissions ?? []).length,
-            r._count?.userRoles ?? 0,
-            <EditDeleteActions
-              onEdit={canUpdate ? () => openEdit(r) : undefined}
-              onDelete={canDelete ? () => setDeleteId(r.id) : undefined}
-            />,
-          ]}
-        />
-      </Panel>
+      <DataTable<Row>
+        label="Daftar role"
+        entityLabel="role"
+        columns={[
+          { label: 'Nama' },
+          { label: 'Label' },
+          { label: 'Jumlah Permission', align: 'end', numeric: true },
+          { label: 'Jumlah User', align: 'end', numeric: true },
+          { label: 'Aksi', align: 'end' },
+        ]}
+        rows={roles}
+        isLoading={listQuery.isLoading}
+        isFetching={listQuery.isFetching}
+        isError={listQuery.isError}
+        errorTitle="Gagal memuat data role"
+        errorMessage={listQuery.error ? getErrorMessage(listQuery.error) : undefined}
+        onRetry={() => void listQuery.refetch()}
+        clientSearch={(r, q) =>
+          [r.name, r.displayName, r.description].some((v) =>
+            String(v ?? '').toLowerCase().includes(q),
+          )
+        }
+        searchPlaceholder="Cari kode atau label role..."
+        clientPaginate
+        onRefresh={() => void listQuery.refetch()}
+        emptyTitle="Belum ada data role"
+        emptyDescription={
+          canCreate
+            ? 'Buat role baru dan atur matriks permission per modul.'
+            : 'Daftar role akan tampil di sini setelah tersedia.'
+        }
+        emptyAction={
+          canCreate
+            ? { label: 'Tambah Role', onPress: openCreate }
+            : undefined
+        }
+        renderRow={(r) => [
+          <code className="text-xs font-semibold text-[#3E2B14]">{r.name}</code>,
+          <span className="font-medium text-[#3E2B14]">{r.displayName}</span>,
+          (r.rolePermissions ?? []).length,
+          r._count?.userRoles ?? 0,
+          <EditDeleteActions
+            onEdit={canUpdate ? () => openEdit(r) : undefined}
+            onDelete={canDelete ? () => setDeleteId(r.id) : undefined}
+          />,
+        ]}
+      />
 
       <Modal
         open={modalOpen}
@@ -155,9 +191,9 @@ export function RolesPage() {
         onClose={() => setModalOpen(false)}
         footer={
           <>
-            <Button variant="tertiary" onPress={() => setModalOpen(false)}>Batal</Button>
-            <Button onPress={submit} isPending={saveMutation.isPending}>
-              {saveMutation.isPending ? 'Menyimpan…' : 'Simpan'}
+            <Button variant="outline" className="rounded-xl" onPress={() => setModalOpen(false)}>Batal</Button>
+            <Button variant="primary" className="rounded-xl" onPress={submit} isPending={saveMutation.isPending}>
+              {saveMutation.isPending ? 'Menyimpan...' : 'Simpan'}
             </Button>
           </>
         }
@@ -171,7 +207,7 @@ export function RolesPage() {
           <SectionTitle>Hak Akses (Permission)</SectionTitle>
           <div className="flex flex-col gap-2">
             {Object.entries(grouped).map(([module, perms]) => (
-              <Card key={module} variant="secondary" className="gap-2 p-3">
+              <Card key={module} variant="secondary" className="gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-canvas)] p-3.5 shadow-none">
                 <CheckInput
                   label={<strong>{module}</strong>}
                   checked={perms.every((p) => selected.has(p.id))}
