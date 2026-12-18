@@ -167,7 +167,7 @@ function DocumentsPanel({ studentId, canEdit }: { studentId?: string; canEdit: b
       {visible.map((d) => {
         const files = docs.filter((x) => x.docType === d.value)
         return (
-          <div key={d.value} className="flex flex-wrap items-center justify-between gap-3 border-b border-separator py-3 last:border-0">
+          <div key={d.value} className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border)] py-3 last:border-0">
             <div className="min-w-0">
               <div className="flex items-center gap-2 font-bold">
                 {d.label}
@@ -182,7 +182,8 @@ function DocumentsPanel({ studentId, canEdit }: { studentId?: string; canEdit: b
             {canEdit && (
               <Button
                 size="sm"
-                variant="tertiary"
+                variant="secondary"
+                className="rounded-xl"
                 isPending={upload.isPending && upload.variables?.docType === d.value}
                 onPress={() => {
                   setActiveType(d.value)
@@ -323,19 +324,24 @@ function StudentForm({ student, canEdit }: { student?: Row; canEdit: boolean }) 
       <PageHeader
         title={
           <span className="flex items-center gap-3">
-            <Avatar color="accent" variant="soft">
+            <Avatar className="bg-[var(--color-primary-soft)] text-[var(--color-ink-primary)]">
               {student?.photoUrl && <Avatar.Image src={student.photoUrl} alt={`Foto ${student.fullName}`} />}
-              <Avatar.Fallback>{(form.student.fullName || 'S').charAt(0).toUpperCase()}</Avatar.Fallback>
+              <Avatar.Fallback className="bg-[var(--color-primary-soft)] font-semibold text-[var(--color-ink-primary)]">
+                {(form.student.fullName || 'S').charAt(0).toUpperCase()}
+              </Avatar.Fallback>
             </Avatar>
             {student ? student.fullName : 'Tambah Siswa'}
           </span>
         }
         actions={
           <>
-            <Button variant="tertiary" onPress={() => navigate('/students')}><ArrowLeft />Kembali</Button>
+            <Button variant="outline" className="min-h-10 rounded-xl" onPress={() => navigate('/students')}>
+              <ArrowLeft />
+              Kembali
+            </Button>
             {canEdit && (
-              <Button onPress={submit} isPending={save.isPending}>
-                {save.isPending ? 'Menyimpan…' : 'Simpan'}
+              <Button variant="primary" className="min-h-10 rounded-xl" onPress={submit} isPending={save.isPending}>
+                {save.isPending ? 'Menyimpan...' : 'Simpan'}
               </Button>
             )}
           </>
@@ -353,9 +359,9 @@ function StudentForm({ student, canEdit }: { student?: Row; canEdit: boolean }) 
         </div>
       )}
 
-      <Card>
+      <Card className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-[0_4px_20px_-4px_rgba(62,43,20,0.06)]">
         <Tabs selectedKey={tab} onSelectionChange={(k) => setTab(String(k))}>
-          <Tabs.ListContainer className="overflow-x-auto">
+          <Tabs.ListContainer className="siak-scroll overflow-x-auto">
             <Tabs.List aria-label="Bagian data siswa" className="w-max">
               {tabs.map((t) => (
                 <Tabs.Tab key={t.key} id={t.key} className="whitespace-nowrap">
@@ -392,7 +398,7 @@ function StudentForm({ student, canEdit }: { student?: Row; canEdit: boolean }) 
           <Tabs.Panel id="education" className="flex flex-col gap-4 pt-4">
             {histories.length === 0 && <p className="p-1 text-muted">Belum ada riwayat sekolah.</p>}
             {histories.map((h, i) => (
-              <Card key={h.clientKey} variant="secondary" className="gap-3 p-4">
+              <Card key={h.clientKey} variant="secondary" className="gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-canvas)] p-4 shadow-none">
                 <div className="flex items-center justify-between">
                   <SectionTitle>Riwayat Sekolah {i + 1}</SectionTitle>
                   {canEdit && (
@@ -422,7 +428,8 @@ function StudentForm({ student, canEdit }: { student?: Row; canEdit: boolean }) 
             {canEdit && (
               <div>
                 <Button
-                  variant="tertiary"
+                  variant="secondary"
+                  className="rounded-xl"
                   onPress={() => setHistories((prev) => [
                     ...prev,
                     { ...toValues(null, EDUCATION_FIELDS), clientKey: newHistoryKey() },

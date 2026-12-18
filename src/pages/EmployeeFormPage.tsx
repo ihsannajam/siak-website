@@ -90,7 +90,7 @@ function AssignmentPanel({ assignments }: { assignments?: Row }) {
   }
   const list = (values: string[]) => values.join(', ') || '-'
   return (
-    <Card variant="secondary" className="mt-5 gap-4 p-4">
+    <Card variant="secondary" className="mt-5 gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-canvas)] p-4 shadow-none">
       <div>
         <SectionTitle>Penugasan saat ini</SectionTitle>
         <p className="mt-0.5 text-[13px] text-muted">Terisi otomatis dari Mapping Guru-Mapel, Rombel, dan jadwal terbit semester aktif.</p>
@@ -105,10 +105,12 @@ function AssignmentPanel({ assignments }: { assignments?: Row }) {
         <SectionTitle>Jadwal Mengajar</SectionTitle>
         <div className="mt-2">
           <DataTable
+            compact
             label="Jadwal mengajar"
             columns={[{ label: 'Hari' }, { label: 'Jam' }, { label: 'Mapel' }, { label: 'Kelas' }, { label: 'Ruang', hideOnMobile: true }]}
             rows={assignments.schedule}
-            emptyText="Belum ada jadwal terbit"
+            emptyTitle="Belum ada jadwal terbit"
+            emptyDescription="Jadwal mengajar akan tampil otomatis setelah jadwal semester dipublikasikan."
             renderRow={(s: Row) => [
               DAY_LABEL[s.dayOfWeek] ?? '-', `${s.startTime}–${s.endTime}`, s.subject ?? '-', s.className ?? '-', s.classroom ?? '-',
             ]}
@@ -168,7 +170,7 @@ function DocumentsPanel({ employeeId, canEdit }: { employeeId?: string; canEdit:
       {EMPLOYEE_DOCUMENTS.map((d) => {
         const files = (docs.data ?? []).filter((x) => x.docType === d.value)
         return (
-          <div key={d.value} className="flex flex-wrap items-center justify-between gap-3 border-b border-separator py-3 last:border-0">
+          <div key={d.value} className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border)] py-3 last:border-0">
             <div className="min-w-0">
               <div className="flex items-center gap-2 font-bold">
                 {d.label}
@@ -184,7 +186,8 @@ function DocumentsPanel({ employeeId, canEdit }: { employeeId?: string; canEdit:
             </div>
             <Button
               size="sm"
-              variant="tertiary"
+              variant="secondary"
+              className="rounded-xl"
               isPending={upload.isPending && upload.variables?.docType === d.value}
               onPress={() => {
                 setActiveType(d.value)
@@ -294,17 +297,26 @@ function EmployeeForm({ employee, canEdit }: { employee?: Row; canEdit: boolean 
       <PageHeader
         title={
           <span className="flex items-center gap-3">
-            <Avatar color="accent" variant="soft">
+            <Avatar className="bg-[var(--color-primary-soft)] text-[var(--color-ink-primary)]">
               {employee?.photoUrl && <Avatar.Image src={employee.photoUrl} alt={`Foto ${employee.fullName}`} />}
-              <Avatar.Fallback>{(values.fullName || 'P').charAt(0).toUpperCase()}</Avatar.Fallback>
+              <Avatar.Fallback className="bg-[var(--color-primary-soft)] font-semibold text-[var(--color-ink-primary)]">
+                {(values.fullName || 'P').charAt(0).toUpperCase()}
+              </Avatar.Fallback>
             </Avatar>
             {employee ? employee.fullName : 'Tambah Pegawai'}
           </span>
         }
         actions={
           <>
-            <Button variant="tertiary" onPress={() => navigate('/employees')}><ArrowLeft />Kembali</Button>
-            {canEdit && <Button onPress={submit} isPending={save.isPending}>{save.isPending ? 'Menyimpan…' : 'Simpan'}</Button>}
+            <Button variant="outline" className="min-h-10 rounded-xl" onPress={() => navigate('/employees')}>
+              <ArrowLeft />
+              Kembali
+            </Button>
+            {canEdit && (
+              <Button variant="primary" className="min-h-10 rounded-xl" onPress={submit} isPending={save.isPending}>
+                {save.isPending ? 'Menyimpan...' : 'Simpan'}
+              </Button>
+            )}
           </>
         }
       />
@@ -318,9 +330,9 @@ function EmployeeForm({ employee, canEdit }: { employee?: Row; canEdit: boolean 
           </Alert>
         </div>
       )}
-      <Card>
+      <Card className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-[0_4px_20px_-4px_rgba(62,43,20,0.06)]">
         <Tabs selectedKey={tab} onSelectionChange={(k) => setTab(String(k))}>
-          <Tabs.ListContainer className="overflow-x-auto">
+          <Tabs.ListContainer className="siak-scroll overflow-x-auto">
             <Tabs.List aria-label="Bagian data pegawai" className="w-max">
               {tabs.map((t) => (
                 <Tabs.Tab key={t.key} id={t.key} className="whitespace-nowrap">
@@ -336,7 +348,7 @@ function EmployeeForm({ employee, canEdit }: { employee?: Row; canEdit: boolean 
 
           <Tabs.Panel id="employment" className="pt-4">
             {renderFields(EMPLOYMENT_FIELDS)}
-            <Card variant="secondary" className="mt-5 gap-2 p-4">
+            <Card variant="secondary" className="mt-5 gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-canvas)] p-4 shadow-none">
               <p className="text-xs text-muted">Masa Kerja (dihitung otomatis)</p>
               <p className="font-bold">{serviceLength(values.workStartDate)}</p>
             </Card>
@@ -347,7 +359,7 @@ function EmployeeForm({ employee, canEdit }: { employee?: Row; canEdit: boolean 
             <SectionTitle>Riwayat Pelatihan dan Sertifikat</SectionTitle>
             {trainings.length === 0 && <p className="px-1 text-muted">Belum ada riwayat pelatihan.</p>}
             {trainings.map((t, i) => (
-              <Card key={t.clientKey} variant="secondary" className="gap-3 p-4">
+              <Card key={t.clientKey} variant="secondary" className="gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-canvas)] p-4 shadow-none">
                 <div className="flex items-center justify-between">
                   <SectionTitle>Pelatihan {i + 1}</SectionTitle>
                   {canEdit && (
@@ -376,8 +388,13 @@ function EmployeeForm({ employee, canEdit }: { employee?: Row; canEdit: boolean 
             ))}
             {canEdit && (
               <div>
-                <Button variant="tertiary" onPress={() => setTrainings((prev) => [...prev, { ...toValues(null, TRAINING_FIELDS), clientKey: newTrainingKey() }])}>
-                  <Plus />Tambah Pelatihan
+                <Button
+                  variant="secondary"
+                  className="rounded-xl"
+                  onPress={() => setTrainings((prev) => [...prev, { ...toValues(null, TRAINING_FIELDS), clientKey: newTrainingKey() }])}
+                >
+                  <Plus />
+                  Tambah Pelatihan
                 </Button>
               </div>
             )}

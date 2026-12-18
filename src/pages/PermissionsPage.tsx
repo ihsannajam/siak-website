@@ -44,8 +44,11 @@ export function PermissionsPage() {
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {Object.entries(grouped).map(([module, perms]) => (
-          <Card key={module} className="gap-3 p-4">
-            <Card.Title>{module}</Card.Title>
+          <Card
+            key={module}
+            className="gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[0_4px_20px_-4px_rgba(62,43,20,0.06)]"
+          >
+            <Card.Title className="text-sm font-bold text-[var(--color-ink-primary)]">{module}</Card.Title>
             <div className="flex flex-wrap gap-1.5">
               {perms.map((p) => (
                 <span key={p.id} title={p.description}>

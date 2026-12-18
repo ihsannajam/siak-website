@@ -20,22 +20,34 @@ export function ConfirmDialog({
   loading,
 }: ConfirmDialogProps) {
   return (
-    <AlertDialog.Backdrop isOpen={open} onOpenChange={(next) => !next && onCancel()}>
-      <AlertDialog.Container size="sm">
-        <AlertDialog.Dialog>
-          <AlertDialog.Header>
-            <AlertDialog.Icon status="danger" />
-            <AlertDialog.Heading>{title}</AlertDialog.Heading>
+    <AlertDialog.Backdrop
+      variant="blur"
+      isOpen={open}
+      onOpenChange={(next) => !next && !loading && onCancel()}
+    >
+      <AlertDialog.Container placement="center" size="sm">
+        <AlertDialog.Dialog className="overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-0 shadow-overlay">
+          <AlertDialog.Header className="flex-row items-center gap-3.5 px-6 pt-5 pb-3">
+            <AlertDialog.Icon status="danger" className="rounded-xl" />
+            <AlertDialog.Heading className="text-base font-bold tracking-tight text-[var(--color-ink-primary)]">
+              {title}
+            </AlertDialog.Heading>
           </AlertDialog.Header>
-          <AlertDialog.Body>
-            <p>{message}</p>
+          <AlertDialog.Body className="px-6 pt-0 pb-5 text-sm leading-relaxed text-[var(--color-ink-secondary)]">
+            <p className="m-0">{message}</p>
           </AlertDialog.Body>
-          <AlertDialog.Footer>
-            <Button variant="tertiary" onPress={onCancel} isDisabled={loading}>
+          <AlertDialog.Footer className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[var(--color-border)] bg-[var(--color-canvas)] px-6 py-3.5">
+            <Button variant="outline" className="rounded-xl" onPress={onCancel} isDisabled={loading}>
               Batal
             </Button>
-            <Button variant="danger" onPress={onConfirm} isPending={loading}>
-              {loading ? 'Memproses…' : confirmLabel}
+            <Button
+              variant="danger"
+              className="rounded-xl font-semibold"
+              onPress={onConfirm}
+              isPending={loading}
+              isDisabled={loading}
+            >
+              {loading ? 'Memproses...' : confirmLabel}
             </Button>
           </AlertDialog.Footer>
         </AlertDialog.Dialog>

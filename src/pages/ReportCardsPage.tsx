@@ -8,16 +8,16 @@ import { useAuth } from '../auth/AuthContext'
 import { Button } from '@heroui/react'
 import { ArrowDownToLine, Check, Lock, PaperPlane, Plus } from '@gravity-ui/icons'
 import {
-  DataTable, FormGrid, FormStack, PageHeader, Panel, RowActions, SelectInput, StatusChip,
-  TablePager, TextAreaInput, type ChipColor,
+  DataTable, FormGrid, FormStack, PageHeader, RowActions, SelectInput, StatusChip,
+  TextAreaInput, type ChipColor,
 } from '../components/ui'
 
 type Row = Record<string, any>
 
 const STATUS_COLOR: Record<string, ChipColor> = {
-  DRAFT: 'default',
+  DRAFT: 'warning',
   SUBMITTED: 'warning',
-  LOCKED: 'info',
+  LOCKED: 'danger',
   APPROVED: 'success',
 }
 
@@ -25,6 +25,7 @@ export function ReportCardsPage() {
   const qc = useQueryClient()
   const { hasPermission } = useAuth()
   const [page, setPage] = useState(1)
+  const [limit, setLimit] = useState(10)
   const [genOpen, setGenOpen] = useState(false)
   const [form, setForm] = useState<Row>({})
 
@@ -54,9 +55,9 @@ export function ReportCardsPage() {
   })
 
   const listQuery = useQuery({
-    queryKey: ['report-cards', page],
+    queryKey: ['report-cards', page, limit],
     queryFn: async () => {
-      const { data } = await api.get<ApiResponse<Row[]>>('/report-cards', { params: { page, limit: 10 } })
+      const { data } = await api.get<ApiResponse<Row[]>>('/report-cards', { params: { page, limit } })
       return data
     },
   })
@@ -115,37 +116,79 @@ export function ReportCardsPage() {
     <div>
       <PageHeader
         title="E-Rapor"
-        actions={canCreate && <Button onPress={() => setGenOpen(true)}><Plus />Generate E-Rapor</Button>}
+        description="Generate e-rapor semester, unduh PDF, serta kelola alur submit, kunci, dan persetujuan."
+        actions={
+          canCreate && (
+            <Button variant="primary" className="min-h-10 rounded-xl" onPress={() => setGenOpen(true)}>
+              <Plus />
+              Generate E-Rapor
+            </Button>
+          )
+        }
       />
 
-      <Panel>
-        <DataTable
-          label="Daftar rapor"
-          columns={[{ label: 'Siswa' }, { label: 'Kelas' }, { label: 'Rata-rata' }, { label: 'Status' }, { label: 'Aksi', align: 'right' }]}
-          rows={items}
-          isLoading={listQuery.isLoading}
-          emptyText="Belum ada rapor"
-          renderRow={(r) => [
-            r.student?.fullName ?? '-',
-            r.class?.name ?? '-',
-            r.averageScore ?? '-',
-            <StatusChip color={STATUS_COLOR[r.status]}>{r.status}</StatusChip>,
-            <RowActions>
-              <Button size="sm" variant="tertiary" onPress={() => downloadPdf(r)}><ArrowDownToLine />PDF</Button>
-              {canUpdate && r.status === 'DRAFT' && (
-                <Button size="sm" onPress={() => actionMutation.mutate({ id: r.id, action: 'submit' })}><PaperPlane />Submit</Button>
-              )}
-              {canUpdate && r.status === 'SUBMITTED' && (
-                <Button size="sm" onPress={() => actionMutation.mutate({ id: r.id, action: 'lock' })}><Lock />Kunci</Button>
-              )}
-              {canUpdate && r.status === 'LOCKED' && (
-                <Button size="sm" onPress={() => actionMutation.mutate({ id: r.id, action: 'approve' })}><Check />Setujui</Button>
-              )}
-            </RowActions>,
-          ]}
-        />
-        <TablePager meta={meta} page={page} onChange={setPage} />
-      </Panel>
+      <DataTable<Row>
+        label="Daftar rapor"
+        entityLabel="rapor"
+        columns={[
+          { label: 'Siswa' },
+          { label: 'Kelas' },
+          { label: 'Rata-rata', align: 'end', numeric: true },
+          { label: 'Status' },
+          { label: 'Aksi', align: 'end' },
+        ]}
+        rows={items}
+        isLoading={listQuery.isLoading}
+        isFetching={listQuery.isFetching}
+        isError={listQuery.isError}
+        errorTitle="Gagal memuat data e-rapor"
+        errorMessage={listQuery.error ? getErrorMessage(listQuery.error) : undefined}
+        onRetry={() => void listQuery.refetch()}
+        clientSearch={(r, q) =>
+          [r.student?.fullName, r.class?.name, r.status].some((v) =>
+            String(v ?? '').toLowerCase().includes(q),
+          )
+        }
+        searchPlaceholder="Cari nama siswa, kelas, atau status..."
+        onRefresh={() => void listQuery.refetch()}
+        meta={meta}
+        page={page}
+        limit={limit}
+        onPageChange={setPage}
+        onLimitChange={(nextLimit) => {
+          setLimit(nextLimit)
+          setPage(1)
+        }}
+        emptyTitle="Belum ada data e-rapor"
+        emptyDescription={
+          canCreate
+            ? 'Generate e-rapor semester untuk mulai mengumpulkan nilai dan catatan siswa.'
+            : 'Daftar e-rapor akan muncul di sini setelah di-generate.'
+        }
+        emptyAction={
+          canCreate
+            ? { label: 'Generate E-Rapor', onPress: () => setGenOpen(true) }
+            : undefined
+        }
+        renderRow={(r) => [
+          <span className="font-semibold text-[#3E2B14]">{r.student?.fullName ?? '-'}</span>,
+          r.class?.name ?? '-',
+          r.averageScore ?? '-',
+          <StatusChip color={STATUS_COLOR[r.status]}>{r.status}</StatusChip>,
+          <RowActions>
+            <Button size="sm" variant="secondary" className="rounded-xl" onPress={() => downloadPdf(r)}><ArrowDownToLine />PDF</Button>
+            {canUpdate && r.status === 'DRAFT' && (
+              <Button size="sm" variant="primary" className="rounded-xl" onPress={() => actionMutation.mutate({ id: r.id, action: 'submit' })}><PaperPlane />Submit</Button>
+            )}
+            {canUpdate && r.status === 'SUBMITTED' && (
+              <Button size="sm" variant="primary" className="rounded-xl" onPress={() => actionMutation.mutate({ id: r.id, action: 'lock' })}><Lock />Kunci</Button>
+            )}
+            {canUpdate && r.status === 'LOCKED' && (
+              <Button size="sm" variant="primary" className="rounded-xl" onPress={() => actionMutation.mutate({ id: r.id, action: 'approve' })}><Check />Setujui</Button>
+            )}
+          </RowActions>,
+        ]}
+      />
 
       <Modal
         open={genOpen}
@@ -153,9 +196,9 @@ export function ReportCardsPage() {
         onClose={() => setGenOpen(false)}
         footer={
           <>
-            <Button variant="tertiary" onPress={() => setGenOpen(false)}>Batal</Button>
-            <Button onPress={submit} isPending={generateMutation.isPending}>
-              {generateMutation.isPending ? 'Memproses…' : 'Generate'}
+            <Button variant="outline" className="rounded-xl" onPress={() => setGenOpen(false)}>Batal</Button>
+            <Button variant="primary" className="rounded-xl" onPress={submit} isPending={generateMutation.isPending}>
+              {generateMutation.isPending ? 'Memproses...' : 'Generate'}
             </Button>
           </>
         }

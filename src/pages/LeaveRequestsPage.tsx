@@ -8,8 +8,8 @@ import { useAuth } from '../auth/AuthContext'
 import { Button } from '@heroui/react'
 import { Check, Plus, Xmark } from '@gravity-ui/icons'
 import {
-  DataTable, FormGrid, FormStack, PageHeader, Panel, RowActions, SelectInput, StatusChip,
-  TablePager, TextAreaInput, TextInput, Toolbar, type ChipColor,
+  DataTable, FormGrid, FormStack, PageHeader, RowActions, SelectInput, StatusChip,
+  TextAreaInput, TextInput, type ChipColor,
 } from '../components/ui'
 
 type Row = Record<string, any>
@@ -26,6 +26,7 @@ export function LeaveRequestsPage() {
   const qc = useQueryClient()
   const { hasPermission } = useAuth()
   const [page, setPage] = useState(1)
+  const [limit, setLimit] = useState(10)
   const [statusFilter, setStatusFilter] = useState('')
   const [createOpen, setCreateOpen] = useState(false)
   const [form, setForm] = useState<Row>({ type: 'IZIN' })
@@ -42,10 +43,10 @@ export function LeaveRequestsPage() {
   })
 
   const listQuery = useQuery({
-    queryKey: ['leave-requests', page, statusFilter],
+    queryKey: ['leave-requests', page, limit, statusFilter],
     queryFn: async () => {
       const { data } = await api.get<ApiResponse<Row[]>>('/leave-requests', {
-        params: { page, limit: 10, status: statusFilter || undefined },
+        params: { page, limit, status: statusFilter || undefined },
       })
       return data
     },
@@ -85,11 +86,43 @@ export function LeaveRequestsPage() {
     <div>
       <PageHeader
         title="Cuti / Izin"
-        actions={canCreate && <Button onPress={() => setCreateOpen(true)}><Plus />Ajukan Izin/Cuti</Button>}
+        description="Kelola pengajuan izin, cuti, dan sakit pegawai beserta persetujuannya."
+        actions={
+          canCreate && (
+            <Button variant="primary" className="min-h-10 rounded-xl" onPress={() => setCreateOpen(true)}>
+              <Plus />
+              Ajukan Izin/Cuti
+            </Button>
+          )
+        }
       />
 
-      <Panel>
-        <Toolbar>
+      <DataTable<Row>
+        label="Daftar pengajuan"
+        entityLabel="pengajuan"
+        columns={[
+          { label: 'Pegawai' },
+          { label: 'Jenis' },
+          { label: 'Mulai' },
+          { label: 'Selesai' },
+          { label: 'Alasan' },
+          { label: 'Status' },
+          { label: 'Aksi', align: 'end' },
+        ]}
+        rows={items}
+        isLoading={listQuery.isLoading}
+        isFetching={listQuery.isFetching}
+        isError={listQuery.isError}
+        errorTitle="Gagal memuat pengajuan izin atau cuti"
+        errorMessage={listQuery.error ? getErrorMessage(listQuery.error) : undefined}
+        onRetry={() => void listQuery.refetch()}
+        clientSearch={(r, q) =>
+          [r.employee?.fullName, TYPE_LABEL[r.type] ?? r.type, r.reason, r.status].some((v) =>
+            String(v ?? '').toLowerCase().includes(q),
+          )
+        }
+        searchPlaceholder="Cari pegawai, jenis, atau alasan..."
+        filters={
           <SelectInput
             ariaLabel="Filter status"
             className="w-full sm:w-56"
@@ -102,32 +135,46 @@ export function LeaveRequestsPage() {
             value={statusFilter}
             onChange={(v) => { setStatusFilter(v); setPage(1) }}
           />
-        </Toolbar>
-        <DataTable
-          label="Daftar pengajuan"
-          columns={[{ label: 'Pegawai' }, { label: 'Jenis' }, { label: 'Mulai' }, { label: 'Selesai' }, { label: 'Alasan' }, { label: 'Status' }, { label: 'Aksi', align: 'right' }]}
-          rows={items}
-          isLoading={listQuery.isLoading}
-          emptyText="Belum ada pengajuan"
-          renderRow={(r) => [
-            r.employee?.fullName ?? '-',
-            TYPE_LABEL[r.type] ?? r.type,
-            fmtDate(r.startDate),
-            fmtDate(r.endDate),
-            r.reason ?? '-',
-            <StatusChip color={STATUS_COLOR[r.status]}>{r.status}</StatusChip>,
-            canUpdate && r.status === 'DIAJUKAN' ? (
-              <RowActions>
-                <Button size="sm" onPress={() => decisionMutation.mutate({ id: r.id, status: 'DISETUJUI' })}><Check />Setujui</Button>
-                <Button size="sm" variant="danger-soft" onPress={() => decisionMutation.mutate({ id: r.id, status: 'DITOLAK' })}><Xmark />Tolak</Button>
-              </RowActions>
-            ) : (
-              <span className="text-xs text-muted">—</span>
-            ),
-          ]}
-        />
-        <TablePager meta={meta} page={page} onChange={setPage} />
-      </Panel>
+        }
+        hasActiveFilters={Boolean(statusFilter)}
+        onResetFilters={() => { setStatusFilter(''); setPage(1) }}
+        onRefresh={() => void listQuery.refetch()}
+        meta={meta}
+        page={page}
+        limit={limit}
+        onPageChange={setPage}
+        onLimitChange={(nextLimit) => {
+          setLimit(nextLimit)
+          setPage(1)
+        }}
+        emptyTitle="Belum ada pengajuan izin atau cuti"
+        emptyDescription={
+          canCreate
+            ? 'Ajukan permohonan izin, cuti, atau sakit pegawai baru.'
+            : 'Daftar pengajuan akan tampil di sini setelah tersedia.'
+        }
+        emptyAction={
+          canCreate
+            ? { label: 'Ajukan Izin/Cuti', onPress: () => setCreateOpen(true) }
+            : undefined
+        }
+        renderRow={(r) => [
+          <span className="font-semibold text-[#3E2B14]">{r.employee?.fullName ?? '-'}</span>,
+          TYPE_LABEL[r.type] ?? r.type,
+          <span className="whitespace-nowrap tabular-nums">{fmtDate(r.startDate)}</span>,
+          <span className="whitespace-nowrap tabular-nums">{fmtDate(r.endDate)}</span>,
+          r.reason ?? '-',
+          <StatusChip color={STATUS_COLOR[r.status]}>{r.status}</StatusChip>,
+          canUpdate && r.status === 'DIAJUKAN' ? (
+            <RowActions>
+              <Button size="sm" variant="primary" className="rounded-xl" onPress={() => decisionMutation.mutate({ id: r.id, status: 'DISETUJUI' })}><Check />Setujui</Button>
+              <Button size="sm" variant="danger-soft" className="rounded-xl" onPress={() => decisionMutation.mutate({ id: r.id, status: 'DITOLAK' })}><Xmark />Tolak</Button>
+            </RowActions>
+          ) : (
+            <span className="text-xs text-muted">-</span>
+          ),
+        ]}
+      />
 
       <Modal
         open={createOpen}
@@ -135,9 +182,9 @@ export function LeaveRequestsPage() {
         onClose={() => setCreateOpen(false)}
         footer={
           <>
-            <Button variant="tertiary" onPress={() => setCreateOpen(false)}>Batal</Button>
-            <Button onPress={submit} isPending={createMutation.isPending}>
-              {createMutation.isPending ? 'Menyimpan…' : 'Simpan'}
+            <Button variant="outline" className="rounded-xl" onPress={() => setCreateOpen(false)}>Batal</Button>
+            <Button variant="primary" className="rounded-xl" onPress={submit} isPending={createMutation.isPending}>
+              {createMutation.isPending ? 'Menyimpan...' : 'Simpan'}
             </Button>
           </>
         }

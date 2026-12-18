@@ -19,7 +19,7 @@ export function ProtectedRoute({ permission }: { permission?: string }) {
         <Alert status="danger">
           <Alert.Indicator />
           <Alert.Content>
-            <Alert.Title>403 — Akses Ditolak</Alert.Title>
+            <Alert.Title>403 - Akses Ditolak</Alert.Title>
             <Alert.Description>Anda tidak memiliki izin untuk membuka halaman ini.</Alert.Description>
           </Alert.Content>
         </Alert>

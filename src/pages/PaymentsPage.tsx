@@ -8,8 +8,8 @@ import { useAuth } from '../auth/AuthContext'
 import { Button, Label, Link } from '@heroui/react'
 import { ArrowUpFromLine, Check, Plus, Xmark } from '@gravity-ui/icons'
 import {
-  DataTable, FormGrid, FormStack, PageHeader, Panel, RowActions, SelectInput, StatusChip,
-  TablePager, TextInput, Toolbar, type ChipColor,
+  DataTable, FormGrid, FormStack, PageHeader, RowActions, SelectInput, StatusChip,
+  TextInput, type ChipColor,
 } from '../components/ui'
 
 type Row = Record<string, any>
@@ -27,6 +27,7 @@ export function PaymentsPage() {
   const { hasPermission } = useAuth()
   const fileRef = useRef<HTMLInputElement>(null)
   const [page, setPage] = useState(1)
+  const [limit, setLimit] = useState(10)
   const [statusFilter, setStatusFilter] = useState('')
   const [createOpen, setCreateOpen] = useState(false)
   const [form, setForm] = useState<Row>({})
@@ -44,10 +45,10 @@ export function PaymentsPage() {
   })
 
   const listQuery = useQuery({
-    queryKey: ['payments', page, statusFilter],
+    queryKey: ['payments', page, limit, statusFilter],
     queryFn: async () => {
       const { data } = await api.get<ApiResponse<Row[]>>('/payments', {
-        params: { page, limit: 10, status: statusFilter || undefined },
+        params: { page, limit, status: statusFilter || undefined },
       })
       return data
     },
@@ -95,11 +96,43 @@ export function PaymentsPage() {
     <div>
       <PageHeader
         title="Pembayaran"
-        actions={canCreate && <Button onPress={() => setCreateOpen(true)}><Plus />Catat Pembayaran</Button>}
+        description="Catat pembayaran tagihan siswa, unggah bukti transfer, dan lakukan verifikasi kas."
+        actions={
+          canCreate && (
+            <Button variant="primary" className="min-h-10 rounded-xl" onPress={() => setCreateOpen(true)}>
+              <Plus />
+              Catat Pembayaran
+            </Button>
+          )
+        }
       />
 
-      <Panel>
-        <Toolbar>
+      <DataTable<Row>
+        label="Daftar pembayaran"
+        entityLabel="pembayaran"
+        columns={[
+          { label: 'No. Tagihan' },
+          { label: 'Siswa' },
+          { label: 'Jumlah', align: 'end', numeric: true },
+          { label: 'Metode' },
+          { label: 'Bukti' },
+          { label: 'Status' },
+          { label: 'Aksi', align: 'end' },
+        ]}
+        rows={items}
+        isLoading={listQuery.isLoading}
+        isFetching={listQuery.isFetching}
+        isError={listQuery.isError}
+        errorTitle="Gagal memuat data pembayaran"
+        errorMessage={listQuery.error ? getErrorMessage(listQuery.error) : undefined}
+        onRetry={() => void listQuery.refetch()}
+        clientSearch={(r, q) =>
+          [r.invoice?.invoiceNumber, r.invoice?.student?.fullName, r.method, r.status].some((v) =>
+            String(v ?? '').toLowerCase().includes(q),
+          )
+        }
+        searchPlaceholder="Cari no. tagihan, siswa, atau metode..."
+        filters={
           <SelectInput
             ariaLabel="Filter status"
             className="w-full sm:w-60"
@@ -112,32 +145,46 @@ export function PaymentsPage() {
             value={statusFilter}
             onChange={(v) => { setStatusFilter(v); setPage(1) }}
           />
-        </Toolbar>
-        <DataTable
-          label="Daftar pembayaran"
-          columns={[{ label: 'No. Tagihan' }, { label: 'Siswa' }, { label: 'Jumlah' }, { label: 'Metode' }, { label: 'Bukti' }, { label: 'Status' }, { label: 'Aksi', align: 'right' }]}
-          rows={items}
-          isLoading={listQuery.isLoading}
-          emptyText="Belum ada pembayaran"
-          renderRow={(r) => [
-            r.invoice?.invoiceNumber ?? '-',
-            r.invoice?.student?.fullName ?? '-',
-            rupiah(r.amount),
-            r.method ?? '-',
-            r.hasProof ? <Link className="cursor-pointer" onPress={() => openPrivateFile(`/payments/${r.id}/proof-url`)}>Lihat</Link> : '-',
-            <StatusChip color={STATUS_COLOR[r.status]}>{label(r.status)}</StatusChip>,
-            canUpdate && r.status === 'MENUNGGU_VERIFIKASI' ? (
-              <RowActions>
-                <Button size="sm" onPress={() => verifyMutation.mutate({ id: r.id, approved: true })}><Check />Setujui</Button>
-                <Button size="sm" variant="danger-soft" onPress={() => verifyMutation.mutate({ id: r.id, approved: false })}><Xmark />Tolak</Button>
-              </RowActions>
-            ) : (
-              <span className="text-xs text-muted">—</span>
-            ),
-          ]}
-        />
-        <TablePager meta={meta} page={page} onChange={setPage} />
-      </Panel>
+        }
+        hasActiveFilters={Boolean(statusFilter)}
+        onResetFilters={() => { setStatusFilter(''); setPage(1) }}
+        onRefresh={() => void listQuery.refetch()}
+        meta={meta}
+        page={page}
+        limit={limit}
+        onPageChange={setPage}
+        onLimitChange={(nextLimit) => {
+          setLimit(nextLimit)
+          setPage(1)
+        }}
+        emptyTitle="Belum ada data pembayaran"
+        emptyDescription={
+          canCreate
+            ? 'Catat pembayaran tagihan siswa untuk memproses verifikasi kas.'
+            : 'Riwayat pembayaran akan muncul di sini setelah tercatat.'
+        }
+        emptyAction={
+          canCreate
+            ? { label: 'Catat Pembayaran', onPress: () => setCreateOpen(true) }
+            : undefined
+        }
+        renderRow={(r) => [
+          <span className="font-medium tabular-nums text-[#3E2B14]">{r.invoice?.invoiceNumber ?? '-'}</span>,
+          <span className="font-semibold text-[#3E2B14]">{r.invoice?.student?.fullName ?? '-'}</span>,
+          <span className="font-medium text-[#3E2B14]">{rupiah(r.amount)}</span>,
+          r.method ?? '-',
+          r.hasProof ? <Link className="cursor-pointer" onPress={() => openPrivateFile(`/payments/${r.id}/proof-url`)}>Lihat</Link> : '-',
+          <StatusChip color={STATUS_COLOR[r.status]}>{label(r.status)}</StatusChip>,
+          canUpdate && r.status === 'MENUNGGU_VERIFIKASI' ? (
+            <RowActions>
+              <Button size="sm" variant="primary" className="rounded-xl" onPress={() => verifyMutation.mutate({ id: r.id, approved: true })}><Check />Setujui</Button>
+              <Button size="sm" variant="danger-soft" className="rounded-xl" onPress={() => verifyMutation.mutate({ id: r.id, approved: false })}><Xmark />Tolak</Button>
+            </RowActions>
+          ) : (
+            <span className="text-xs text-muted">-</span>
+          ),
+        ]}
+      />
 
       <Modal
         open={createOpen}
@@ -145,9 +192,9 @@ export function PaymentsPage() {
         onClose={() => setCreateOpen(false)}
         footer={
           <>
-            <Button variant="tertiary" onPress={() => setCreateOpen(false)}>Batal</Button>
-            <Button onPress={submit} isPending={createMutation.isPending}>
-              {createMutation.isPending ? 'Menyimpan…' : 'Simpan'}
+            <Button variant="outline" className="rounded-xl" onPress={() => setCreateOpen(false)}>Batal</Button>
+            <Button variant="primary" className="rounded-xl" onPress={submit} isPending={createMutation.isPending}>
+              {createMutation.isPending ? 'Menyimpan...' : 'Simpan'}
             </Button>
           </>
         }
@@ -159,7 +206,7 @@ export function PaymentsPage() {
             value={form.invoiceId}
             options={(invoicesQuery.data ?? []).map((i) => ({
               value: i.id,
-              label: `${i.invoiceNumber} — ${i.student?.fullName ?? ''} (${rupiah(i.amount)})`,
+              label: `${i.invoiceNumber} - ${i.student?.fullName ?? ''} (${rupiah(i.amount)})`,
             }))}
             onChange={(v) => {
               const inv = (invoicesQuery.data ?? []).find((i) => i.id === v)
@@ -173,7 +220,7 @@ export function PaymentsPage() {
           <div className="flex flex-col gap-1.5">
             <Label>Bukti Bayar (opsional)</Label>
             <div className="flex flex-wrap items-center gap-2">
-              <Button size="sm" variant="tertiary" onPress={() => fileRef.current?.click()}><ArrowUpFromLine />Pilih Berkas</Button>
+              <Button size="sm" variant="secondary" className="rounded-xl" onPress={() => fileRef.current?.click()}><ArrowUpFromLine />Pilih Berkas</Button>
               <span className="text-[13px] text-muted">{file ? file.name : 'Belum ada berkas'}</span>
             </div>
             <input

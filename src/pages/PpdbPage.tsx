@@ -8,8 +8,8 @@ import { useAuth } from '../auth/AuthContext'
 import { Alert, Button, Link, Separator } from '@heroui/react'
 import { ArrowsRotateRight, ArrowUpFromLine, Check, Plus, Xmark } from '@gravity-ui/icons'
 import {
-  DataTable, FormGrid, FormStack, Loader, PageHeader, Panel, RowActions, SearchBox, SectionTitle,
-  SelectInput, StatusChip, TablePager, TextAreaInput, TextInput, Toolbar, type ChipColor,
+  DataTable, FormGrid, FormStack, Loader, PageHeader, RowActions, SectionTitle,
+  SelectInput, StatusChip, TextAreaInput, TextInput, type ChipColor,
 } from '../components/ui'
 
 type Reg = Record<string, any>
@@ -27,6 +27,10 @@ const STATUS_OPTIONS = [
 ]
 
 const STATUS_COLOR: Record<string, ChipColor> = {
+  BELUM_VERIFIKASI: 'warning',
+  SEDANG_DIPROSES: 'warning',
+  SUDAH_SELEKSI: 'warning',
+  BELUM_HADIR: 'warning',
   DITERIMA: 'success',
   CADANGAN: 'warning',
   TIDAK_DITERIMA: 'danger',
@@ -41,6 +45,7 @@ export function PpdbPage() {
   const qc = useQueryClient()
   const { hasPermission } = useAuth()
   const [page, setPage] = useState(1)
+  const [limit, setLimit] = useState(10)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [createOpen, setCreateOpen] = useState(false)
@@ -51,10 +56,10 @@ export function PpdbPage() {
   const canUpdate = hasPermission('ppdb.update')
 
   const listQuery = useQuery({
-    queryKey: ['ppdb', page, search, statusFilter],
+    queryKey: ['ppdb', page, limit, search, statusFilter],
     queryFn: async () => {
       const { data } = await api.get<ApiResponse<Reg[]>>('/ppdb', {
-        params: { page, limit: 10, search, status: statusFilter || undefined },
+        params: { page, limit, search, status: statusFilter || undefined },
       })
       return data
     },
@@ -82,13 +87,39 @@ export function PpdbPage() {
   return (
     <div>
       <PageHeader
-        title="PPDB — Penerimaan Peserta Didik Baru"
-        actions={canCreate && <Button onPress={() => setCreateOpen(true)}><Plus />Tambah Pendaftar</Button>}
+        title="PPDB (Penerimaan Peserta Didik Baru)"
+        description="Kelola pendaftaran calon siswa, verifikasi berkas, scorecard seleksi, dan sinkronisasi ke data siswa."
+        actions={
+          canCreate && (
+            <Button variant="primary" className="min-h-10 rounded-xl" onPress={() => setCreateOpen(true)}>
+              <Plus />
+              Tambah Pendaftar
+            </Button>
+          )
+        }
       />
 
-      <Panel>
-        <Toolbar>
-          <SearchBox placeholder="Cari nama / no. pendaftaran…" value={search} onChange={(v) => { setSearch(v); setPage(1) }} />
+      <DataTable<Reg>
+        label="Pendaftar PPDB"
+        entityLabel="pendaftar"
+        columns={[
+          { label: 'No. Pendaftaran' },
+          { label: 'Nama' },
+          { label: 'JK' },
+          { label: 'Status' },
+          { label: 'Aksi', align: 'end' },
+        ]}
+        rows={items}
+        isLoading={listQuery.isLoading}
+        isFetching={listQuery.isFetching}
+        isError={listQuery.isError}
+        errorTitle="Gagal memuat pendaftar PPDB"
+        errorMessage={listQuery.error ? getErrorMessage(listQuery.error) : undefined}
+        onRetry={() => void listQuery.refetch()}
+        searchValue={search}
+        onSearchChange={(v) => { setSearch(v); setPage(1) }}
+        searchPlaceholder="Cari nama atau no. pendaftaran..."
+        filters={
           <SelectInput
             ariaLabel="Filter status"
             className="w-full sm:w-60"
@@ -97,23 +128,41 @@ export function PpdbPage() {
             value={statusFilter}
             onChange={(v) => { setStatusFilter(v); setPage(1) }}
           />
-        </Toolbar>
-        <DataTable
-          label="Pendaftar PPDB"
-          columns={[{ label: 'No. Pendaftaran' }, { label: 'Nama' }, { label: 'JK' }, { label: 'Status' }, { label: 'Aksi', align: 'right' }]}
-          rows={items}
-          isLoading={listQuery.isLoading}
-          emptyText="Belum ada pendaftar"
-          renderRow={(r) => [
-            r.registrationNumber,
-            r.fullName,
-            r.gender === 'PEREMPUAN' ? 'P' : 'L',
-            <StatusChip color={STATUS_COLOR[r.status]}>{label(r.status)}</StatusChip>,
-            <RowActions><Button size="sm" variant="tertiary" onPress={() => setDetailId(r.id)}>Kelola</Button></RowActions>,
-          ]}
-        />
-        <TablePager meta={meta} page={page} onChange={setPage} />
-      </Panel>
+        }
+        hasActiveFilters={Boolean(search || statusFilter)}
+        onResetFilters={() => { setSearch(''); setStatusFilter(''); setPage(1) }}
+        onRefresh={() => void listQuery.refetch()}
+        meta={meta}
+        page={page}
+        limit={limit}
+        onPageChange={setPage}
+        onLimitChange={(nextLimit) => {
+          setLimit(nextLimit)
+          setPage(1)
+        }}
+        emptyTitle="Belum ada pendaftar PPDB"
+        emptyDescription={
+          canCreate
+            ? 'Tambahkan calon siswa baru untuk memulai proses verifikasi dan seleksi.'
+            : 'Data pendaftar akan muncul di sini setelah tersedia.'
+        }
+        emptyAction={
+          canCreate
+            ? { label: 'Tambah Pendaftar', onPress: () => setCreateOpen(true) }
+            : undefined
+        }
+        renderRow={(r) => [
+          <span className="font-medium tabular-nums text-[#3E2B14]">{r.registrationNumber}</span>,
+          <span className="font-semibold text-[#3E2B14]">{r.fullName}</span>,
+          r.gender === 'PEREMPUAN' ? 'P' : 'L',
+          <StatusChip color={STATUS_COLOR[r.status]}>{label(r.status)}</StatusChip>,
+          <RowActions>
+            <Button size="sm" variant="secondary" className="rounded-xl" onPress={() => setDetailId(r.id)}>
+              Kelola
+            </Button>
+          </RowActions>,
+        ]}
+      />
 
       <Modal
         open={createOpen}
@@ -121,12 +170,14 @@ export function PpdbPage() {
         onClose={() => setCreateOpen(false)}
         footer={
           <>
-            <Button variant="tertiary" onPress={() => setCreateOpen(false)}>Batal</Button>
+            <Button variant="outline" className="rounded-xl" onPress={() => setCreateOpen(false)}>Batal</Button>
             <Button
+              variant="primary"
+              className="rounded-xl"
               isPending={createMutation.isPending}
               onPress={() => { if (!form.fullName) return toast.danger('Nama wajib diisi'); createMutation.mutate(form) }}
             >
-              {createMutation.isPending ? 'Menyimpan…' : 'Simpan'}
+              {createMutation.isPending ? 'Menyimpan...' : 'Simpan'}
             </Button>
           </>
         }
@@ -229,8 +280,12 @@ function PpdbDetail({ id, canUpdate, onClose }: { id: string; canUpdate: boolean
   })
 
   return (
-    <Modal open title={`Kelola Pendaftar${reg ? ` — ${reg.fullName}` : ''}`} onClose={onClose}
-      footer={<Button variant="tertiary" onPress={onClose}>Tutup</Button>}>
+    <Modal
+      open
+      title={`Kelola Pendaftar${reg ? `: ${reg.fullName}` : ''}`}
+      onClose={onClose}
+      footer={<Button variant="outline" className="rounded-xl" onPress={onClose}>Tutup</Button>}
+    >
       {!reg ? (
         <Loader />
       ) : (
@@ -243,7 +298,7 @@ function PpdbDetail({ id, canUpdate, onClose }: { id: string; canUpdate: boolean
           <SectionTitle>1. Dokumen Persyaratan</SectionTitle>
           {canUpdate && (
             <div>
-              <Button size="sm" variant="tertiary" isPending={uploadDoc.isPending} onPress={() => fileRef.current?.click()}>
+              <Button size="sm" variant="secondary" className="rounded-xl" isPending={uploadDoc.isPending} onPress={() => fileRef.current?.click()}>
                 <ArrowUpFromLine />Upload Dokumen
               </Button>
               <input ref={fileRef} type="file" hidden accept=".pdf,.jpg,.jpeg,.png"
@@ -258,7 +313,7 @@ function PpdbDetail({ id, canUpdate, onClose }: { id: string; canUpdate: boolean
                 : <span>{d.fileName}</span>}
               <StatusChip color={d.isVerified ? 'success' : 'warning'}>{d.isVerified ? 'Terverifikasi' : 'Belum'}</StatusChip>
               {canUpdate && (
-                <Button size="sm" variant="ghost" onPress={() => verifyDoc.mutate({ documentId: d.id, isVerified: !d.isVerified })}>
+                <Button size="sm" variant="outline" className="rounded-lg" onPress={() => verifyDoc.mutate({ documentId: d.id, isVerified: !d.isVerified })}>
                   {d.isVerified ? 'Batalkan' : 'Verifikasi'}
                 </Button>
               )}
@@ -275,7 +330,11 @@ function PpdbDetail({ id, canUpdate, onClose }: { id: string; canUpdate: boolean
           </FormGrid>
           <TextAreaInput label="Catatan Evaluator" rows={2} {...bindScore('evaluatorNote')} />
           {canUpdate && (
-            <div><Button size="sm" onPress={() => saveScore.mutate()} isPending={saveScore.isPending}>Simpan Scorecard</Button></div>
+            <div>
+              <Button size="sm" variant="primary" className="rounded-xl" onPress={() => saveScore.mutate()} isPending={saveScore.isPending}>
+                Simpan Scorecard
+              </Button>
+            </div>
           )}
           {(reg.scorecards ?? []).length > 0 && (
             <p className="text-xs text-muted">{reg.scorecards.length} scorecard tersimpan.</p>
@@ -286,9 +345,9 @@ function PpdbDetail({ id, canUpdate, onClose }: { id: string; canUpdate: boolean
               <Separator />
               <SectionTitle>3. Hasil Seleksi</SectionTitle>
               <div className="flex flex-wrap gap-2">
-                <Button size="sm" onPress={() => setResult.mutate('DITERIMA')}><Check />Diterima</Button>
-                <Button size="sm" variant="tertiary" onPress={() => setResult.mutate('CADANGAN')}>Cadangan</Button>
-                <Button size="sm" variant="danger" onPress={() => setResult.mutate('TIDAK_DITERIMA')}><Xmark />Tidak Diterima</Button>
+                <Button size="sm" variant="primary" className="rounded-xl" onPress={() => setResult.mutate('DITERIMA')}><Check />Diterima</Button>
+                <Button size="sm" variant="secondary" className="rounded-xl" onPress={() => setResult.mutate('CADANGAN')}>Cadangan</Button>
+                <Button size="sm" variant="danger" className="rounded-xl" onPress={() => setResult.mutate('TIDAK_DITERIMA')}><Xmark />Tidak Diterima</Button>
               </div>
 
               <Separator />
@@ -300,8 +359,8 @@ function PpdbDetail({ id, canUpdate, onClose }: { id: string; canUpdate: boolean
                 </Alert.Content>
               </Alert>
               <div>
-                <Button size="sm" isDisabled={reg.status !== 'DITERIMA'} isPending={sync.isPending} onPress={() => sync.mutate()}>
-                  <ArrowsRotateRight />{sync.isPending ? 'Memproses…' : 'Sinkronkan ke Siswa'}
+                <Button size="sm" variant="primary" className="rounded-xl" isDisabled={reg.status !== 'DITERIMA'} isPending={sync.isPending} onPress={() => sync.mutate()}>
+                  <ArrowsRotateRight />{sync.isPending ? 'Memproses...' : 'Sinkronkan ke Siswa'}
                 </Button>
               </div>
             </>
@@ -310,11 +369,13 @@ function PpdbDetail({ id, canUpdate, onClose }: { id: string; canUpdate: boolean
           <Separator />
           <SectionTitle>Log Aktivitas</SectionTitle>
           {(logsQuery.data ?? []).length === 0 && <p className="text-muted">Belum ada aktivitas.</p>}
-          <ul className="flex list-disc flex-col gap-1 pl-5 text-[12.5px] text-muted">
-            {(logsQuery.data ?? []).map((l) => (
-              <li key={l.id}>{new Date(l.createdAt).toLocaleString('id-ID')} — <strong>{l.activity}</strong> {l.detail ? `(${l.detail})` : ''}</li>
-            ))}
-          </ul>
+          {(logsQuery.data ?? []).length > 0 && (
+            <ul className="flex list-disc flex-col gap-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-canvas)] py-3 pr-4 pl-8 text-[12.5px] text-[var(--color-ink-secondary)]">
+              {(logsQuery.data ?? []).map((l) => (
+                <li key={l.id}>{new Date(l.createdAt).toLocaleString('id-ID')} - <strong>{l.activity}</strong> {l.detail ? `(${l.detail})` : ''}</li>
+              ))}
+            </ul>
+          )}
         </FormStack>
       )}
     </Modal>

@@ -8,7 +8,7 @@ import type { ApiResponse } from '../lib/types'
 import { useAuth } from '../auth/AuthContext'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import {
-  DataTable, IconAction, PageHeader, Panel, RowActions, SearchBox, SelectInput, StatusChip, TablePager, Toolbar,
+  DataTable, IconAction, PageHeader, RowActions, SelectInput, StatusChip,
   type ChipColor, type TableColumnDef,
 } from '../components/ui'
 import {
@@ -41,6 +41,7 @@ export function EmployeesPage() {
   const navigate = useNavigate()
   const { hasPermission } = useAuth()
   const [page, setPage] = useState(1)
+  const [limit, setLimit] = useState(10)
   const [search, setSearch] = useState('')
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
   const [deleteId, setDeleteId] = useState<string | null>(null)
@@ -49,9 +50,9 @@ export function EmployeesPage() {
   const canDelete = hasPermission('employees.delete')
 
   const list = useQuery({
-    queryKey: ['employees', page, search, filters],
+    queryKey: ['employees', page, limit, search, filters],
     queryFn: async () =>
-      (await api.get<ApiResponse<Employee[]>>('/employees', { params: { page, limit: 10, search, ...activeFilters(filters) } })).data,
+      (await api.get<ApiResponse<Employee[]>>('/employees', { params: { page, limit, search, ...activeFilters(filters) } })).data,
   })
 
   const remove = useMutation({
@@ -86,55 +87,86 @@ export function EmployeesPage() {
     <div>
       <PageHeader
         title="Data Pegawai & Guru"
-        actions={canCreate && <Button onPress={() => navigate('/employees/new')}><Plus />Tambah Pegawai</Button>}
+        description="Kelola data pendidik, tenaga kependidikan, kepegawaian, serta kelengkapan dokumen."
+        actions={
+          canCreate && (
+            <Button variant="primary" className="min-h-10 rounded-xl" onPress={() => navigate('/employees/new')}>
+              <Plus />
+              Tambah Pegawai
+            </Button>
+          )
+        }
       />
-      <Panel>
-        <Toolbar>
-          <SearchBox
-            placeholder="Cari nama / ID / NUPTK / jabatan…"
-            value={search}
-            onChange={(v) => { setSearch(v); setPage(1) }}
-          />
-          <SelectInput ariaLabel="Filter kategori" className="w-full sm:w-48" emptyLabel="Semua Kategori" options={CATEGORY_OPTIONS} value={filters.personnelCategory} onChange={(v) => setFilter('personnelCategory', v)} />
-          <SelectInput ariaLabel="Filter status kepegawaian" className="w-full sm:w-44" emptyLabel="Semua Kepegawaian" options={EMPLOYMENT_OPTIONS} value={filters.employmentStatus} onChange={(v) => setFilter('employmentStatus', v)} />
-          <SelectInput ariaLabel="Filter status keaktifan" className="w-full sm:w-44" emptyLabel="Semua Status" options={ACTIVE_OPTIONS} value={filters.activeStatus} onChange={(v) => setFilter('activeStatus', v)} />
-          {hasFilters && (
-            <Button variant="ghost" onPress={() => { setSearch(''); setFilters(EMPTY_FILTERS); setPage(1) }}>Reset</Button>
-          )}
-        </Toolbar>
-        <DataTable
-          label="Data pegawai dan guru"
-          columns={columns}
-          rows={list.data?.data ?? []}
-          isLoading={list.isLoading}
-          emptyText={hasFilters ? 'Tidak ada pegawai yang cocok dengan filter' : 'Belum ada data'}
-          renderRow={(e) => [
-            <div className="flex items-center gap-2.5 md:min-w-44">
-              <Avatar color="accent" size="sm" variant="soft" className="shrink-0 max-sm:hidden">
-                {e.photoUrl && <Avatar.Image src={e.photoUrl} alt={`Foto ${e.fullName}`} />}
-                <Avatar.Fallback>{e.fullName.charAt(0).toUpperCase()}</Avatar.Fallback>
-              </Avatar>
-              <span className="font-bold">{e.fullName}</span>
-            </div>,
-            <span className="whitespace-nowrap">{e.nip ?? '-'}</span>,
-            labelOf(CATEGORY_OPTIONS, e.personnelCategory),
-            e.position,
-            labelOf(EMPLOYMENT_OPTIONS, e.employmentStatus),
-            <span className="whitespace-nowrap">{serviceLength(e.workStartDate).replace(' tahun', ' th').replace(' bulan', ' bln')}</span>,
-            ...(canUpdate ? [<DocumentProgress progress={e.documentProgress} />] : []),
-            <StatusChip color={ACTIVE_COLOR[e.activeStatus]}>{labelOf(ACTIVE_OPTIONS, e.activeStatus)}</StatusChip>,
-            <RowActions>
-              <IconAction
-                label={canUpdate ? 'Edit' : 'Lihat detail'}
-                icon={canUpdate ? <PencilToSquare /> : <Eye />}
-                onPress={() => navigate(`/employees/${e.id}`)}
-              />
-              {canDelete && <IconAction danger label="Hapus" icon={<TrashBin />} onPress={() => setDeleteId(e.id)} />}
-            </RowActions>,
-          ]}
-        />
-        <TablePager meta={list.data?.meta} page={page} onChange={setPage} />
-      </Panel>
+      <DataTable<Employee>
+        label="Data pegawai dan guru"
+        entityLabel="pegawai"
+        columns={columns}
+        rows={list.data?.data ?? []}
+        isLoading={list.isLoading}
+        isFetching={list.isFetching}
+        isError={list.isError}
+        errorTitle="Gagal memuat data pegawai"
+        errorMessage={list.error ? getErrorMessage(list.error) : undefined}
+        onRetry={() => void list.refetch()}
+        searchValue={search}
+        onSearchChange={(v) => { setSearch(v); setPage(1) }}
+        searchPlaceholder="Cari nama, ID, NUPTK, atau jabatan..."
+        hasActiveFilters={hasFilters}
+        onResetFilters={() => { setSearch(''); setFilters(EMPTY_FILTERS); setPage(1) }}
+        onRefresh={() => void list.refetch()}
+        filterBar={
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            <SelectInput ariaLabel="Filter kategori" emptyLabel="Semua Kategori" options={CATEGORY_OPTIONS} value={filters.personnelCategory} onChange={(v) => setFilter('personnelCategory', v)} />
+            <SelectInput ariaLabel="Filter status kepegawaian" emptyLabel="Semua Kepegawaian" options={EMPLOYMENT_OPTIONS} value={filters.employmentStatus} onChange={(v) => setFilter('employmentStatus', v)} />
+            <SelectInput ariaLabel="Filter status keaktifan" emptyLabel="Semua Status" options={ACTIVE_OPTIONS} value={filters.activeStatus} onChange={(v) => setFilter('activeStatus', v)} />
+          </div>
+        }
+        meta={list.data?.meta}
+        page={page}
+        limit={limit}
+        onPageChange={setPage}
+        onLimitChange={(nextLimit) => {
+          setLimit(nextLimit)
+          setPage(1)
+        }}
+        emptyTitle="Belum ada data pegawai"
+        emptyDescription={
+          canCreate
+            ? 'Tambahkan data guru atau tenaga kependidikan baru.'
+            : 'Data pegawai akan muncul di sini setelah ditambahkan.'
+        }
+        emptyAction={
+          canCreate
+            ? { label: 'Tambah Pegawai', onPress: () => navigate('/employees/new') }
+            : undefined
+        }
+        renderRow={(e) => [
+          <div className="flex items-center gap-2.5 md:min-w-44">
+            <Avatar size="sm" className="shrink-0 bg-[var(--color-primary-soft)] text-[var(--color-ink-primary)] max-sm:hidden">
+              {e.photoUrl && <Avatar.Image src={e.photoUrl} alt={`Foto ${e.fullName}`} />}
+              <Avatar.Fallback className="bg-[var(--color-primary-soft)] font-semibold text-[var(--color-ink-primary)]">
+                {e.fullName.charAt(0).toUpperCase()}
+              </Avatar.Fallback>
+            </Avatar>
+            <span className="font-semibold text-[var(--color-ink-primary)]">{e.fullName}</span>
+          </div>,
+          <span className="whitespace-nowrap">{e.nip ?? '-'}</span>,
+          labelOf(CATEGORY_OPTIONS, e.personnelCategory),
+          e.position,
+          labelOf(EMPLOYMENT_OPTIONS, e.employmentStatus),
+          <span className="whitespace-nowrap">{serviceLength(e.workStartDate).replace(' tahun', ' th').replace(' bulan', ' bln')}</span>,
+          ...(canUpdate ? [<DocumentProgress progress={e.documentProgress} />] : []),
+          <StatusChip color={ACTIVE_COLOR[e.activeStatus]}>{labelOf(ACTIVE_OPTIONS, e.activeStatus)}</StatusChip>,
+          <RowActions>
+            <IconAction
+              label={canUpdate ? 'Edit' : 'Lihat detail'}
+              icon={canUpdate ? <PencilToSquare /> : <Eye />}
+              onPress={() => navigate(`/employees/${e.id}`)}
+            />
+            {canDelete && <IconAction danger label="Hapus" icon={<TrashBin />} onPress={() => setDeleteId(e.id)} />}
+          </RowActions>,
+        ]}
+      />
       <ConfirmDialog
         open={!!deleteId}
         message="Yakin ingin menghapus pegawai ini? (soft delete)"
